@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>健診データ照合・検証ツール</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <div>
+        <h1>健診データ照合・検証ツール</h1>
+        <p class="sub">3段階チェック・入力経路別エラー分析・パニック値二重チェック（完全オフライン動作）</p>
+      </div>
+      <button type="button" id="btnSample" class="btn btn-accent">サンプルデータで即体験</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <h2>1. 検証段階とCSVファイルの指定（キー：受診者ID ＋ 検査項目 固定）</h2>
+      <div class="upload-row">
+        <div class="file-box">
+          <label for="stageSelect">チェック段階（業務タイミング）</label>
+          <select id="stageSelect">
+            <option value="1">段階1：検診当日（OCR・身体計測・尿検査）</option>
+            <option value="2">段階2：翌日（＋外注血液・画像USB取込）</option>
+            <option value="3" selected>段階3：最終確定（＋画像手入力・総合判定）</option>
+          </select>
+        </div>
+        <div class="file-box">
+          <label for="targetDateSelect">対象受診日</label>
+          <select id="targetDateSelect" disabled>
+            <option value="">自動判定（段階基準）</option>
+          </select>
+        </div>
+        <div class="file-box">
+          <label for="masterFile">受診者予定リスト（master.csv）</label>
+          <input type="file" id="masterFile" accept=".csv">
+        </div>
+        <div class="file-box">
+          <label for="inputFile">健診結果データ（input.csv）</label>
+          <input type="file" id="inputFile" accept=".csv">
+        </div>
+        <button type="button" id="btnRun" class="btn btn-primary">照合を実行する</button>
+        <button type="button" id="btnClear" class="btn btn-outline">クリア</button>
+      </div>
+      <div id="statusMsg" class="status-msg"></div>
+    </section>
+
+    <div id="resultArea" class="hidden">
+      <section class="cards">
+        <div class="card"><span class="card-label">予定受診者数</span><strong id="sumPatients">0</strong></div>
+        <div class="card"><span class="card-label">必須検査項目数</span><strong id="sumExpected">0</strong></div>
+        <div class="card"><span class="card-label">正常完了</span><strong id="sumMatched" class="txt-ok">0</strong></div>
+        <div class="card"><span class="card-label">データエラー総数</span><strong id="sumError" class="txt-err">0</strong></div>
+        <div class="card"><span class="card-label">パニック値（未処理）</span><strong id="sumPanic" class="txt-panic">0</strong></div>
+      </section>
+
+      <section class="panel panic-panel">
+        <div class="panel-head">
+          <h2>要即時連絡（パニック値）アラート・処理状態</h2>
+          <span class="hint">※ここで切り替えた「処理済／未処理」はHTMLレポート出力にそのまま反映されます</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>処理状態</th><th>受診者ID</th><th>氏名</th><th>検査項目</th><th>測定値</th><th>自動判定経路</th><th>詳細</th>
+              </tr>
+            </thead>
+            <tbody id="panicBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="grid-2">
+        <div class="panel">
+          <h2>入力経路別エラー件数</h2>
+          <div id="channelChart"></div>
+        </div>
+        <div class="panel">
+          <h2>エラー種別ごとの件数</h2>
+          <table>
+            <thead><tr><th>エラー種別</th><th>件数</th></tr></thead>
+            <tbody id="typeSummaryBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>要確認・読み取りミス疑い（警告一覧）</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>警告種別</th><th>優先度</th><th>経路</th><th>受診者ID</th><th>氏名</th><th>検査項目</th><th>測定値</th><th>詳細</th>
+              </tr>
+            </thead>
+            <tbody id="warnBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>データエラー詳細一覧</h2>
+          <div class="filters">
+            <select id="filterChannel">
+              <option value="">すべての経路</option>
+              <option value="OCR">OCR</option>
+              <option value="USB取込">USB取込</option>
+              <option value="手入力">手入力</option>
+              <option value="自動計算">自動計算</option>
+            </select>
+            <select id="filterType">
+              <option value="">すべてのエラー種別</option>
+            </select>
+            <button type="button" id="btnExportHtml" class="btn btn-dark">HTMLレポート保存</button>
+            <button type="button" id="btnExportCsv" class="btn btn-outline">差異一覧CSV保存</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>エラー種別</th><th>経路</th><th>受診者ID</th><th>氏名</th><th>検査項目</th><th>対象項目</th><th>基準・予定</th><th>実際の値</th><th>詳細</th>
+              </tr>
+            </thead>
+            <tbody id="errorBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
